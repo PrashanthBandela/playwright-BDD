@@ -1,0 +1,8 @@
+{
+  "default": {
+    "require": ["playWright/e2e/stepDefinitions/*.js"],
+    "format": ["@cucumber/pretty-formatter"],
+    "paths": ["playWright/e2e/features/*.feature"],
+    "timeout": 30000
+  }
+}
