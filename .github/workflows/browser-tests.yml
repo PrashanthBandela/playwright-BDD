@@ -1,0 +1,98 @@
+name: Browser tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_bdd:
+        description: Run the credentialed Cucumber login test
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    outputs:
+      pages_upload: ${{ steps.pages.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Run Playwright tests
+        run: npx playwright test
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+      - name: Verify report
+        id: prepare
+        if: ${{ always() && !cancelled() }}
+        run: test -s playwright-report/index.html
+      - name: Upload Playwright report
+        if: ${{ always() && !cancelled() && steps.prepare.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: error
+      - name: Upload Pages artifact
+        id: pages
+        if: ${{ always() && !cancelled() && steps.prepare.outcome == 'success' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: playwright-report/
+
+  bdd:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_bdd == true }}
+    runs-on: ubuntu-latest
+    environment: integration
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run Cucumber login test
+        env:
+          URL: ${{ vars.BDD_URL }}
+          USERNAME: ${{ secrets.BDD_USERNAME }}
+          PASSWORD: ${{ secrets.BDD_PASSWORD }}
+        run: |
+          if [[ "$URL" != https://* || -z "$USERNAME" || -z "$PASSWORD" ]]; then
+            echo "::error::Set HTTPS BDD_URL and both BDD_USERNAME and BDD_PASSWORD in the integration environment."
+            exit 1
+          fi
+          xvfb-run -a npx cucumber-js --format html:bdd-report/index.html
+      - name: Upload Cucumber report
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cucumber-report
+          path: bdd-report/
+          if-no-files-found: warn
+
+  deploy:
+    needs: playwright
+    if: ${{ always() && !cancelled() && needs.playwright.outputs.pages_upload == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy Playwright report
+        id: deployment
+        uses: actions/deploy-pages@v4

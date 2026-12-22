@@ -17,6 +17,7 @@
     "cross-env": "^7.0.3"
   },
   "dependencies": {
-    "@cucumber/cucumber": "^11.2.0"
+    "@cucumber/cucumber": "^11.2.0",
+    "chromium": "^3.0.3"
   }
 }
