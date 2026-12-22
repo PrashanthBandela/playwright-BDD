@@ -228,6 +228,7 @@ The suite defines shared helpers to create the three default todos and wait for 
 - GitHub Actions runs the Playwright Test track and uploads its native HTML
   report, including on failures. Pushes and manual runs on the default branch
   also deploy it to [GitHub Pages](https://prashanthbandela.github.io/playwright-BDD/).
+  Browser jobs use Ubuntu 24.04, which is supported by the locked Playwright version.
   Enable **Settings → Pages → Source: GitHub Actions** first. Pull requests do
   not deploy. The Cucumber login track is opt-in via **Run workflow → run_bdd**:
   configure `BDD_URL` as an HTTPS environment variable and `BDD_USERNAME` and

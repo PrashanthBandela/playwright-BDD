@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   playwright:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       pages_upload: ${{ steps.pages.outcome }}
     steps:
@@ -50,7 +50,7 @@ jobs:
 
   bdd:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_bdd == true }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: integration
     steps:
       - uses: actions/checkout@v7
