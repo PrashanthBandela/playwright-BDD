@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "cross-env URL=$npm_config_url USERNAME=$npm_config_username PASSWORD=$npm_config_password cucumber-js"
+    "test": "cucumber-js"
   },
   "keywords": [],
   "author": "",
@@ -13,8 +13,7 @@
   "devDependencies": {
     "@cucumber/pretty-formatter": "^1.0.1",
     "@playwright/test": "^1.51.1",
-    "@types/node": "^22.13.13",
-    "cross-env": "^7.0.3"
+    "@types/node": "^22.13.13"
   },
   "dependencies": {
     "@cucumber/cucumber": "^11.2.0",

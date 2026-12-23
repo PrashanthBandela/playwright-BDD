@@ -4,11 +4,6 @@ on:
   push:
   pull_request:
   workflow_dispatch:
-    inputs:
-      run_bdd:
-        description: Run the credentialed Cucumber login test
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -48,12 +43,11 @@ jobs:
           name: playwright-report
           path: playwright-report/
           if-no-files-found: error
-  # Credentialed login tests are opt-in and use the protected environment.
-  cucumber-login-test:
-    name: Run Cucumber login test
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_bdd == true }}
+  cucumber-tests:
+    name: Run Cucumber Automation Exercise scenarios
+    needs: playwright-browser-tests
+    if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-24.04
-    environment: integration
     outputs:
       report_upload: ${{ steps.upload.outcome }}
     steps:
@@ -68,17 +62,8 @@ jobs:
         run: npm ci
       - name: Install Chromium and system dependencies
         run: npx playwright install --with-deps chromium
-      - name: Run Cucumber login test
-        env:
-          URL: ${{ vars.BDD_URL }}
-          USERNAME: ${{ secrets.BDD_USERNAME }}
-          PASSWORD: ${{ secrets.BDD_PASSWORD }}
-        run: |
-          if [[ "$URL" != https://* || -z "$USERNAME" || -z "$PASSWORD" ]]; then
-            echo "::error::Set HTTPS BDD_URL and both BDD_USERNAME and BDD_PASSWORD in the integration environment."
-            exit 1
-          fi
-          xvfb-run -a npx cucumber-js --format html:bdd-report/index.html
+      - name: Run Cucumber Automation Exercise scenarios
+        run: npx cucumber-js --format html:bdd-report/index.html
       - name: Verify Cucumber HTML report
         id: prepare
         if: ${{ always() && !cancelled() }}
@@ -92,10 +77,10 @@ jobs:
           path: bdd-report/
           if-no-files-found: error
 
-  # Assemble the current run's reports; never reuse an older credentialed report.
+  # Assemble reports from the current run only.
   prepare-pages:
     name: Prepare reports for GitHub Pages
-    needs: [playwright-browser-tests, cucumber-login-test]
+    needs: [playwright-browser-tests, cucumber-tests]
     if: ${{ always() && !cancelled() && needs.playwright-browser-tests.outputs.report_upload == 'success' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     steps:
@@ -111,13 +96,13 @@ jobs:
           name: playwright-report
           path: site/playwright
       - name: Download Cucumber report
-        if: ${{ needs.cucumber-login-test.outputs.report_upload == 'success' }}
+        if: ${{ needs.cucumber-tests.outputs.report_upload == 'success' }}
         uses: actions/download-artifact@v8
         with:
           name: cucumber-report
           path: site/cucumber
       - name: Add placeholder when Cucumber was not available
-        if: ${{ needs.cucumber-login-test.outputs.report_upload != 'success' }}
+        if: ${{ needs.cucumber-tests.outputs.report_upload != 'success' }}
         run: |
           mkdir -p site/cucumber
           cp .github/report-pages/cucumber-unavailable.html site/cucumber/index.html

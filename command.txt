@@ -1,1 +1,1 @@
-npm run test --url=https://talent500.co/auth/signin --username=test@test.com --password=Test@123
+npm test
