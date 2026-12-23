@@ -225,15 +225,28 @@ The suite defines shared helpers to create the three default todos and wait for 
 
 ## Reports and troubleshooting
 
-- GitHub Actions runs the Playwright Test track and uploads its native HTML
-  report, including on failures. Pushes and manual runs on the default branch
-  also deploy it to [GitHub Pages](https://prashanthbandela.github.io/playwright-BDD/).
-  Browser jobs use Ubuntu 24.04, which is supported by the locked Playwright version.
-  Enable **Settings → Pages → Source: GitHub Actions** first. Pull requests do
-  not deploy. The Cucumber login track is opt-in via **Run workflow → run_bdd**:
-  configure `BDD_URL` as an HTTPS environment variable and `BDD_USERNAME` and
-  `BDD_PASSWORD` as secrets in the protected `integration` environment. Its
-  separate HTML report is an Actions artifact, not part of the public report.
+### GitHub Actions workflow
+
+[`browser-tests.yml`](.github/workflows/browser-tests.yml) runs on pushes,
+pull requests, and manual dispatch:
+
+| Job | Purpose |
+| --- | --- |
+| `playwright-browser-tests` | Run the Playwright suite on Chromium, Firefox, and WebKit and upload the available HTML report. |
+| `cucumber-login-test` | Run the credentialed login scenario only when `run_bdd` is enabled on a manual run. |
+| `deploy-playwright-report` | Publish the Playwright report when its Pages artifact exists. |
+
+Browser jobs use Ubuntu 24.04. For the optional login job, configure the
+HTTPS `BDD_URL` variable and `BDD_USERNAME` and `BDD_PASSWORD` secrets in the
+`integration` environment; approve the job if required. Its `cucumber-report`
+artifact is separate from the `playwright-report` artifact and is not published
+to Pages. Reports are uploaded when available, including after test failures.
+Only default-branch pushes and manual runs publish to
+[GitHub Pages](https://prashanthbandela.github.io/playwright-BDD/). Enable
+**Settings → Pages → Source: GitHub Actions** before the first deployment.
+
+### Local reports and troubleshooting
+
 - The native Playwright report retains browser-specific traces and attachments.
   Pages can be public: do not run the published track with sensitive data.
 - Playwright uses the HTML reporter configured in `playwright.config.js`. After a run, open the report with:
