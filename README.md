@@ -8,12 +8,14 @@
 ![Cucumber](https://img.shields.io/badge/Cucumber-11.x-23D96C?logo=cucumber&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=nodedotjs&logoColor=white)
 ![License](https://img.shields.io/badge/license-ISC-blue.svg)
+[![Browser tests](https://github.com/PrashanthBandela/playwright-BDD/actions/workflows/browser-tests.yml/badge.svg)](https://github.com/PrashanthBandela/playwright-BDD/actions/workflows/browser-tests.yml)
+[![GitHub Pages report](https://img.shields.io/badge/GitHub%20Pages-Report-222?logo=github)](https://prashanthbandela.github.io/playwright-BDD/)
 
 **A small browser-testing project combining a readable Cucumber login journey with a Playwright TodoMVC example suite.**
 
-### [VIEW THE LIVE PLAYWRIGHT REPORT](https://prashanthbandela.github.io/playwright-BDD/)
+### [VIEW THE LIVE TEST REPORTS](https://prashanthbandela.github.io/playwright-BDD/)
 
-[![View Playwright report](https://img.shields.io/badge/VIEW_LIVE-PLAYWRIGHT_REPORT-2EAD33?style=for-the-badge&logo=githubpages&logoColor=white)](https://prashanthbandela.github.io/playwright-BDD/)
+[![View test reports](https://img.shields.io/badge/VIEW_LIVE-TEST_REPORTS-2EAD33?style=for-the-badge&logo=githubpages&logoColor=white)](https://prashanthbandela.github.io/playwright-BDD/)
 
 </div>
 
@@ -234,21 +236,26 @@ pull requests, and manual dispatch:
 | --- | --- |
 | `playwright-browser-tests` | Run the Playwright suite on Chromium, Firefox, and WebKit and upload the available HTML report. |
 | `cucumber-login-test` | Run the credentialed login scenario only when `run_bdd` is enabled on a manual run. |
-| `deploy-playwright-report` | Publish the Playwright report when its Pages artifact exists. |
+| `prepare-pages` / `deploy-playwright-report` | Publish a landing page with the current run's Playwright and, when available, Cucumber reports. |
 
 Browser jobs use Ubuntu 24.04. For the optional login job, configure the
 HTTPS `BDD_URL` variable and `BDD_USERNAME` and `BDD_PASSWORD` secrets in the
 `integration` environment; approve the job if required. Its `cucumber-report`
-artifact is separate from the `playwright-report` artifact and is not published
-to Pages. Reports are uploaded when available, including after test failures.
-Only default-branch pushes and manual runs publish to
+artifact remains separate from the `playwright-report` artifact. When the BDD
+job is enabled on a manual run on the default branch, its report is also
+published to Pages if available, including after a test failure. Other published
+runs show a placeholder instead of reusing an older Cucumber report. Reports are
+uploaded when available, including after test failures. Only default-branch
+pushes and manual runs publish to
 [GitHub Pages](https://prashanthbandela.github.io/playwright-BDD/). Enable
 **Settings → Pages → Source: GitHub Actions** before the first deployment.
+Pages can be public: the Cucumber report may contain login scenario details and
+other sensitive test data, so enable its publication only when that is acceptable.
 
 ### Local reports and troubleshooting
 
 - The native Playwright report retains browser-specific traces and attachments.
-  Pages can be public: do not run the published track with sensitive data.
+  Do not run published tests with sensitive data.
 - Playwright uses the HTML reporter configured in `playwright.config.js`. After a run, open the report with:
 
   ```bash
