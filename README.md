@@ -203,6 +203,8 @@ BDD uses five feature files under `playWright/e2e/features`; native Playwright
 uses `tests-examples/automation-exercise.spec.js`. Both expose matching TC01-TC26
 names. The Fruit Shop API tests from `api-web-test-framework` are not copied:
 this expansion matches its 26 browser scenarios.
+TC24 validates the invoice contents whether the browser downloads the file or
+opens it inline; an inline result is not reported as a file download.
 
 ### Playwright: TodoMVC examples
 
@@ -267,6 +269,7 @@ Pages can be public, so do not include sensitive data in published tests.
 
 - If a browser executable is missing, install the required browser with `npx playwright install chromium` or install all configured browsers with `npx playwright install`.
 - If an Automation Exercise test fails, check the screenshot and report: public-site availability, privacy dialog changes, and third-party overlays can affect runs.
+- The home, logout, and invoice checks report server errors, full queues, and request-verification pages explicitly. If verification blocks CI, use an approved test environment or obtain access from the site operator.
 - A failure in the public TodoMVC suite can also result from network access or changes to the demo site.
 
 ## Project information

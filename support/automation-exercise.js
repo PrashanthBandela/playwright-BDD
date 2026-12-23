@@ -41,7 +41,25 @@ class AutomationExercise {
 
   /** @param {string} path */
   async open(path) {
-    await this.page.goto(`${BASE_URL}${path}`, { waitUntil: 'domcontentloaded' });
+    const response = await this.page.goto(`${BASE_URL}${path}`, { waitUntil: 'domcontentloaded' });
+    await this.assertSiteAvailable(response);
+  }
+
+  /** @param {import('@playwright/test').Response | null} response */
+  async assertSiteAvailable(response) {
+    const text = await this.page.locator('body').innerText();
+    if (/please wait while your request is being verified/i.test(text)) {
+      throw new Error('Automation Exercise is showing a request verification page; the test cannot proceed.');
+    }
+    if (/queue full|website is under heavy load/i.test(text)) {
+      throw new Error('Automation Exercise is unavailable: the server queue is full.');
+    }
+    if (response && response.status() >= 400) {
+      throw new Error(`Automation Exercise returned HTTP ${response.status()} for ${new URL(response.url()).pathname}.`);
+    }
+    if (/web server is returning an unknown error/i.test(text)) {
+      throw new Error('Automation Exercise is unavailable: the web server returned an unknown error.');
+    }
   }
 
   async home() {
@@ -109,9 +127,24 @@ class AutomationExercise {
   }
 
   async logout() {
-    await this.page.locator('header a[href="/logout"]').click();
-    await expect(this.page).toHaveURL(`${BASE_URL}/login`);
-    await expect(this.page.getByRole('heading', { name: 'Login to your account' })).toBeVisible();
+    /** @type {import('@playwright/test').Response | null} */
+    let response = null;
+    /** @param {import('@playwright/test').Response} current */
+    const captureResponse = current => {
+      if (current.request().isNavigationRequest() && current.frame() === this.page.mainFrame()) {
+        response = current;
+      }
+    };
+    this.page.on('response', captureResponse);
+    try {
+      await this.page.locator('header a[href="/logout"]').click();
+      await this.page.waitForLoadState('domcontentloaded');
+      await this.assertSiteAvailable(response);
+      await expect(this.page).toHaveURL(`${BASE_URL}/login`);
+      await expect(this.page.getByRole('heading', { name: 'Login to your account' })).toBeVisible();
+    } finally {
+      this.page.removeListener('response', captureResponse);
+    }
   }
 
   async invalidLogin() {
@@ -310,15 +343,57 @@ class AutomationExercise {
   }
 
   async invoice() {
-    const pending = this.page.waitForEvent('download');
-    await this.page.getByRole('link', { name: 'Download Invoice' }).click();
-    const download = await pending;
-    expect(await download.failure()).toBeNull();
-    const stream = await download.createReadStream();
-    if (!stream) throw new Error('Invoice download returned no content stream');
-    const chunks = [];
-    for await (const chunk of stream) chunks.push(chunk);
-    const content = Buffer.concat(chunks).toString('utf8');
+    /** @type {import('@playwright/test').Response | null} */
+    let response = null;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    /** @param {import('@playwright/test').Response} current */
+    const onResponse = current => {
+      if (current.request().isNavigationRequest() && current.frame() === this.page.mainFrame()) {
+        response = current;
+      }
+    };
+    /** @type {((download: import('@playwright/test').Download) => void) | undefined} */
+    let onDownload;
+    /** @type {((frame: import('@playwright/test').Frame) => void) | undefined} */
+    let onNavigation;
+    let outcome;
+    try {
+      /** @type {Promise<{download: import('@playwright/test').Download | null}>} */
+      const event = new Promise((resolve, reject) => {
+        onDownload = download => resolve({ download });
+        onNavigation = frame => {
+          if (frame === this.page.mainFrame()) resolve({ download: null });
+        };
+        this.page.on('download', onDownload);
+        this.page.on('framenavigated', onNavigation);
+        this.page.on('response', onResponse);
+        timer = setTimeout(() => reject(new Error('Invoice did not download or open within 30 seconds.')), 30000);
+      });
+      [outcome] = await Promise.all([
+        event,
+        this.page.getByRole('link', { name: 'Download Invoice' }).click(),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      if (onDownload) this.page.removeListener('download', onDownload);
+      if (onNavigation) this.page.removeListener('framenavigated', onNavigation);
+      this.page.removeListener('response', onResponse);
+    }
+    let content;
+    if (outcome.download) {
+      const download = outcome.download;
+      expect(await download.failure()).toBeNull();
+      const stream = await download.createReadStream();
+      if (!stream) throw new Error('Invoice download returned no content stream');
+      const chunks = [];
+      for await (const chunk of stream) chunks.push(chunk);
+      content = Buffer.concat(chunks).toString('utf8');
+    } else {
+      await this.page.waitForLoadState('domcontentloaded');
+      await this.assertSiteAvailable(response);
+      content = await this.page.locator('body').innerText();
+    }
     expect(content).toContain('Automation User');
     expect(content).toContain(`Your total purchase amount is ${this.orderTotal}.`);
   }
